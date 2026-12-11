@@ -40,7 +40,7 @@ const { pdfPath, title, backHref } = Astro.props;
 		</div>
 	</div>
 	<p data-pdf-message class="pdf-viewer__hint" data-pdf-chrome>右綴じ：← で次へ、→ で戻る。＋−で拡大縮小。</p>
-	<p class="pdf-viewer__toast" data-pdf-toast hidden>スワイプでめくる／中央タップでメニュー</p>
+	<p class="pdf-viewer__toast" data-pdf-toast hidden>端タップ・スワイプでめくる／中央でメニュー</p>
 </div>
 
 <style>
@@ -599,14 +599,23 @@ const { pdfPath, title, backHref } = Astro.props;
 						return;
 					}
 
-					/** 短いタップ＝UIトグル（スクロールやスワイプは除外） */
+					/** 短いタップ: 左右端でめくり、中央でメニュー（スクロールやスワイプは除外） */
 					if (!touchMoved && !swiped && elapsed < 350 && absX < 12 && absY < 12) {
 						const rect = stage.getBoundingClientRect();
 						const x = t.clientX - rect.left;
+						const edge = rect.width * 0.22;
+						/** 右綴じ: 左端＝次、右端＝前 */
+						if (x <= edge) {
+							void goNext();
+							return;
+						}
+						if (x >= rect.width - edge) {
+							void goPrev();
+							return;
+						}
 						const y = t.clientY - rect.top;
-						const inCenterX = x > rect.width * 0.22 && x < rect.width * 0.78;
 						const inCenterY = y > rect.height * 0.18 && y < rect.height * 0.82;
-						if (inCenterX && inCenterY) {
+						if (inCenterY) {
 							uiVisible = !uiVisible;
 							syncChrome();
 						}
