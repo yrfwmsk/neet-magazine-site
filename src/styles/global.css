@@ -1378,6 +1378,17 @@ article:has(.prose--z-generation) .author-afterword__avatar[src*="shakai-fukki"]
 .pdf-cta:hover {
 	opacity: 0.88;
 }
+.pdf-cta__label--sp {
+	display: none;
+}
+@media (max-width: 1024px) {
+	.pdf-cta__label--pc {
+		display: none;
+	}
+	.pdf-cta__label--sp {
+		display: inline;
+	}
+}
 .pdf-cta--disabled {
 	border-color: var(--line);
 	background: var(--panel);

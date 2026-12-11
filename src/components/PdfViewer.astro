@@ -7,17 +7,24 @@ interface Props {
 const { pdfPath, title, backHref } = Astro.props;
 ---
 
-<div class="pdf-viewer" data-pdf-viewer data-pdf-path={pdfPath} data-zoomed="false">
-	<header class="pdf-viewer__bar">
+<div
+	class="pdf-viewer"
+	data-pdf-viewer
+	data-pdf-path={pdfPath}
+	data-zoomed="false"
+	data-mobile="false"
+	data-ui="true"
+>
+	<header class="pdf-viewer__bar" data-pdf-chrome>
 		<a class="pdf-viewer__back" href={backHref}>← 戻る</a>
 		<p class="pdf-viewer__title">{title}</p>
 		<div class="pdf-viewer__controls">
 			<button type="button" data-pdf-zoom-out class="pdf-viewer__btn" aria-label="縮小">−</button>
-			<button type="button" data-pdf-zoom-reset class="pdf-viewer__zoom" aria-label="画面に合わせる">画面に合わせる</button>
+			<button type="button" data-pdf-zoom-reset class="pdf-viewer__zoom" aria-label="表示をリセット">画面に合わせる</button>
 			<button type="button" data-pdf-zoom-in class="pdf-viewer__btn" aria-label="拡大">＋</button>
-			<button type="button" data-pdf-next class="pdf-viewer__btn" aria-label="次へ（左めくり）">←</button>
+			<button type="button" data-pdf-next class="pdf-viewer__btn pdf-viewer__btn--turn" aria-label="次へ（左めくり）">←</button>
 			<span data-pdf-page class="pdf-viewer__page">読み込み中</span>
-			<button type="button" data-pdf-prev class="pdf-viewer__btn" aria-label="前へ">→</button>
+			<button type="button" data-pdf-prev class="pdf-viewer__btn pdf-viewer__btn--turn" aria-label="前へ">→</button>
 		</div>
 	</header>
 	<div class="pdf-viewer__stage" data-pdf-stage>
@@ -30,7 +37,8 @@ const { pdfPath, title, backHref } = Astro.props;
 			</div>
 		</div>
 	</div>
-	<p data-pdf-message class="pdf-viewer__hint">右綴じ：← で次へ、→ で戻る。＋−で拡大縮小。</p>
+	<p data-pdf-message class="pdf-viewer__hint" data-pdf-chrome>右綴じ：← で次へ、→ で戻る。＋−で拡大縮小。</p>
+	<p class="pdf-viewer__toast" data-pdf-toast hidden>スワイプでめくる／中央タップでメニュー</p>
 </div>
 
 <style>
@@ -41,6 +49,7 @@ const { pdfPath, title, backHref } = Astro.props;
 		max-height: 100dvh;
 		background: #1a1a1a;
 		color: #f2f2f2;
+		position: relative;
 	}
 	.pdf-viewer__bar {
 		display: grid;
@@ -112,18 +121,20 @@ const { pdfPath, title, backHref } = Astro.props;
 		display: flex;
 		padding: 0.5rem;
 		-webkit-overflow-scrolling: touch;
+		touch-action: pan-y;
 	}
-	/* デフォルト: 画面内に全体を収めて中央表示 */
+	/* デフォルト: 画面内に全体を収めて中央表示（PC） */
 	.pdf-viewer[data-zoomed='false'] .pdf-viewer__stage {
 		overflow: hidden;
 		align-items: center;
 		justify-content: center;
 	}
-	/* ズーム時: 横にも縦にもスクロール可能にする（center だと端に届かない） */
+	/* ズーム時: 横にも縦にもスクロール可能にする */
 	.pdf-viewer[data-zoomed='true'] .pdf-viewer__stage {
 		overflow: auto;
 		align-items: flex-start;
 		justify-content: flex-start;
+		touch-action: pan-x pan-y;
 	}
 	.pdf-spread {
 		display: grid;
@@ -176,34 +187,80 @@ const { pdfPath, title, backHref } = Astro.props;
 		color: #9a9a9a;
 		flex-shrink: 0;
 	}
+	.pdf-viewer__toast {
+		position: absolute;
+		left: 50%;
+		bottom: 1.25rem;
+		transform: translateX(-50%);
+		margin: 0;
+		padding: 0.55rem 0.9rem;
+		border-radius: 999px;
+		background: rgb(0 0 0 / 72%);
+		color: #f2f2f2;
+		font-size: 0.75rem;
+		pointer-events: none;
+		z-index: 3;
+		white-space: nowrap;
+	}
 
-	@media (max-width: 640px) {
-		.pdf-viewer__bar {
+	/* —— スマホ・タブレット（1枚表示と同じ境界） —— */
+	@media (max-width: 1024px) {
+		.pdf-viewer[data-mobile='true'] .pdf-viewer__btn--turn {
+			display: none;
+		}
+		.pdf-viewer[data-mobile='true'][data-ui='false'] [data-pdf-chrome] {
+			display: none;
+		}
+		.pdf-viewer[data-mobile='true'] .pdf-viewer__bar {
 			grid-template-columns: 1fr auto;
 			grid-template-areas:
 				'back controls'
 				'title title';
 			row-gap: 0.35rem;
 		}
-		.pdf-viewer__back {
+		.pdf-viewer[data-mobile='true'] .pdf-viewer__back {
 			grid-area: back;
 		}
-		.pdf-viewer__title {
+		.pdf-viewer[data-mobile='true'] .pdf-viewer__title {
 			grid-area: title;
 			justify-self: start;
 			font-size: 0.8rem;
 		}
-		.pdf-viewer__controls {
+		.pdf-viewer[data-mobile='true'] .pdf-viewer__controls {
 			grid-area: controls;
 		}
-		.pdf-viewer__zoom {
+		.pdf-viewer[data-mobile='true'] .pdf-viewer__zoom {
 			min-width: 4.75rem;
 			padding-inline: 0.4rem;
 			font-size: 0.7rem;
 		}
-		.pdf-viewer__page {
+		.pdf-viewer[data-mobile='true'] .pdf-viewer__page {
 			min-width: 4.5rem;
 			font-size: 0.8rem;
+		}
+		/* 幅フィット: 高さのために縮小せず、必要なら縦スクロール */
+		.pdf-viewer[data-mobile='true'][data-zoomed='false'] .pdf-viewer__stage {
+			overflow-x: hidden;
+			overflow-y: auto;
+			align-items: flex-start;
+			justify-content: center;
+			padding: 0;
+		}
+		.pdf-viewer[data-mobile='true'][data-zoomed='false'] .pdf-spread {
+			max-width: 100%;
+			max-height: none;
+			width: 100%;
+			margin-inline: 0;
+		}
+		.pdf-viewer[data-mobile='true'][data-zoomed='false'][data-solo='true'] .pdf-spread {
+			grid-template-columns: 1fr;
+		}
+		.pdf-viewer[data-mobile='true'][data-zoomed='false'] .pdf-page {
+			width: 100%;
+		}
+		.pdf-viewer[data-mobile='true'][data-zoomed='false'] .pdf-page canvas {
+			width: 100% !important;
+			height: auto !important;
 		}
 	}
 </style>
@@ -214,11 +271,13 @@ const { pdfPath, title, backHref } = Astro.props;
 
 	pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-	/** スマホ・タブレットは1枚表示 */
+	/** スマホ・タブレットは1枚表示（この境界でモバイルUIも切替） */
 	const SINGLE_QUERY = '(max-width: 1024px)';
 	const ZOOM_MIN = 1;
 	const ZOOM_MAX = 3;
 	const ZOOM_STEP = 0.25;
+	const SWIPE_MIN_DX = 56;
+	const SWIPE_RATIO = 1.35;
 
 	document.querySelectorAll<HTMLElement>('[data-pdf-viewer]').forEach(async (viewer) => {
 		const path = viewer.dataset.pdfPath;
@@ -230,17 +289,21 @@ const { pdfPath, title, backHref } = Astro.props;
 		const pageLabel = viewer.querySelector<HTMLElement>('[data-pdf-page]');
 		const zoomLabel = viewer.querySelector<HTMLElement>('[data-pdf-zoom-reset]');
 		const message = viewer.querySelector<HTMLElement>('[data-pdf-message]');
+		const toast = viewer.querySelector<HTMLElement>('[data-pdf-toast]');
 		if (!path || !stage || !leftCanvas || !rightCanvas || !leftPane || !rightPane || !pageLabel || !zoomLabel || !message) return;
 
 		type PdfDoc = Awaited<ReturnType<typeof pdfjsLib.getDocument>>['promise'] extends Promise<infer T> ? T : never;
 		let pdf: PdfDoc;
 		/** 単ページ: 表示中ページ / 見開き: 右ページ番号（表紙は1で単独） */
 		let page = 1;
-		/** 1 = 画面全体に収める。それ以上は拡大 */
+		/** 1 = フィット基準。それ以上は拡大 */
 		let zoom = 1;
 		let wasSingle = window.matchMedia(SINGLE_QUERY).matches;
 		let rendering = false;
 		let queued = false;
+		/** 初回は戻る・ページ番号が見えるよう表示。中央タップで隠す */
+		let uiVisible = true;
+		let toastTimer = 0;
 
 		const isSingle = () => window.matchMedia(SINGLE_QUERY).matches;
 
@@ -250,12 +313,25 @@ const { pdfPath, title, backHref } = Astro.props;
 			return n % 2 === 0 ? n : n - 1;
 		};
 
+		const syncChrome = () => {
+			const mobile = isSingle();
+			viewer.dataset.mobile = mobile ? 'true' : 'false';
+			if (!mobile) {
+				uiVisible = true;
+				viewer.dataset.ui = 'true';
+				return;
+			}
+			viewer.dataset.ui = uiVisible ? 'true' : 'false';
+		};
+
 		const syncMode = () => {
 			const single = isSingle();
 			if (single === wasSingle) return;
 			if (!single) page = toSpreadPage(page);
 			wasSingle = single;
 			zoom = 1;
+			if (!single) uiVisible = true;
+			syncChrome();
 		};
 
 		const clearCanvas = (canvas: HTMLCanvasElement) => {
@@ -283,12 +359,18 @@ const { pdfPath, title, backHref } = Astro.props;
 			};
 		};
 
-		/** デフォルトは画面全体に収める（contain）。zoom で拡大 */
+		/**
+		 * PC: 画面全体に収める（contain）
+		 * モバイル: 幅に合わせる（height 制約なし）
+		 */
 		const fitScale = async (cols: number) => {
 			const probePage = await pdf.getPage(Math.min(page, pdf.numPages));
 			const base = probePage.getViewport({ scale: 1 });
 			const { width, height } = stageContentSize();
 			const scaleW = width / (base.width * cols);
+			if (isSingle()) {
+				return Math.max(0.35, scaleW * zoom);
+			}
 			const scaleH = height / base.height;
 			return Math.max(0.35, Math.min(scaleW, scaleH) * 0.98 * zoom);
 		};
@@ -296,7 +378,13 @@ const { pdfPath, title, backHref } = Astro.props;
 		const syncZoomUi = () => {
 			const zoomed = zoom > 1;
 			viewer.dataset.zoomed = zoomed ? 'true' : 'false';
-			zoomLabel.textContent = zoomed ? `${Math.round(zoom * 100)}%` : '画面に合わせる';
+			if (isSingle()) {
+				zoomLabel.textContent = zoomed ? `${Math.round(zoom * 100)}%` : '幅に合わせる';
+				zoomLabel.setAttribute('aria-label', zoomed ? '幅に合わせる' : '幅に合わせる');
+			} else {
+				zoomLabel.textContent = zoomed ? `${Math.round(zoom * 100)}%` : '画面に合わせる';
+				zoomLabel.setAttribute('aria-label', '画面に合わせる');
+			}
 		};
 
 		const renderInto = async (canvas: HTMLCanvasElement, pageNum: number | null, scale: number) => {
@@ -342,6 +430,7 @@ const { pdfPath, title, backHref } = Astro.props;
 			rendering = true;
 			try {
 				syncMode();
+				syncChrome();
 				syncZoomUi();
 				const single = isSingle();
 				viewer.dataset.solo = single || page === 1 ? 'true' : 'false';
@@ -353,7 +442,7 @@ const { pdfPath, title, backHref } = Astro.props;
 					rightPane.classList.toggle('is-empty', !hasRight);
 					leftPane.classList.add('is-empty');
 					pageLabel.textContent = `${page} / ${pdf.numPages}`;
-					message.textContent = '1枚表示：← で次へ、→ で戻る。＋で拡大、中央ボタンで画面に戻す。';
+					message.textContent = 'スワイプでめくる。中央タップでメニュー。＋で拡大。';
 				} else {
 					const scale = await fitScale(page === 1 ? 1 : 2);
 					const leftPage = page === 1 ? null : page + 1;
@@ -404,9 +493,20 @@ const { pdfPath, title, backHref } = Astro.props;
 			await renderView();
 		};
 
+		const showToastOnce = () => {
+			if (!toast || !isSingle()) return;
+			toast.hidden = false;
+			window.clearTimeout(toastTimer);
+			toastTimer = window.setTimeout(() => {
+				toast.hidden = true;
+			}, 2800);
+		};
+
 		try {
 			pdf = await pdfjsLib.getDocument({ url: path }).promise;
+			syncChrome();
 			await renderView();
+			if (isSingle()) showToastOnce();
 
 			viewer.querySelector('[data-pdf-next]')?.addEventListener('click', () => void goNext());
 			viewer.querySelector('[data-pdf-prev]')?.addEventListener('click', () => void goPrev());
@@ -432,6 +532,77 @@ const { pdfPath, title, backHref } = Astro.props;
 					void setZoom(1);
 				}
 			});
+
+			/** モバイル: スワイプめくり + 中央タップでUI */
+			let touchStartX = 0;
+			let touchStartY = 0;
+			let touchStartT = 0;
+			let touchMoved = false;
+			let swiped = false;
+
+			stage.addEventListener(
+				'touchstart',
+				(event) => {
+					if (!isSingle() || event.touches.length !== 1) return;
+					const t = event.touches[0];
+					touchStartX = t.clientX;
+					touchStartY = t.clientY;
+					touchStartT = Date.now();
+					touchMoved = false;
+					swiped = false;
+				},
+				{ passive: true },
+			);
+
+			stage.addEventListener(
+				'touchmove',
+				(event) => {
+					if (!isSingle() || event.touches.length !== 1) return;
+					const t = event.touches[0];
+					const dx = t.clientX - touchStartX;
+					const dy = t.clientY - touchStartY;
+					if (Math.abs(dx) > 8 || Math.abs(dy) > 8) touchMoved = true;
+				},
+				{ passive: true },
+			);
+
+			stage.addEventListener(
+				'touchend',
+				(event) => {
+					if (!isSingle()) return;
+					const t = event.changedTouches[0];
+					if (!t) return;
+					const dx = t.clientX - touchStartX;
+					const dy = t.clientY - touchStartY;
+					const absX = Math.abs(dx);
+					const absY = Math.abs(dy);
+					const elapsed = Date.now() - touchStartT;
+
+					const canSwipe = zoom === 1 || (absX > SWIPE_MIN_DX * 1.35 && absX > absY * (SWIPE_RATIO + 0.4));
+					if (canSwipe && absX >= SWIPE_MIN_DX && absX > absY * SWIPE_RATIO) {
+						swiped = true;
+						if (dx < 0) void goNext();
+						else void goPrev();
+						return;
+					}
+
+					/** 短いタップ＝UIトグル（スクロールやスワイプは除外） */
+					if (!touchMoved && !swiped && elapsed < 350 && absX < 12 && absY < 12) {
+						const rect = stage.getBoundingClientRect();
+						const x = t.clientX - rect.left;
+						const y = t.clientY - rect.top;
+						const inCenterX = x > rect.width * 0.22 && x < rect.width * 0.78;
+						const inCenterY = y > rect.height * 0.18 && y < rect.height * 0.82;
+						if (inCenterX && inCenterY) {
+							uiVisible = !uiVisible;
+							syncChrome();
+							/** UIの出し入れでステージ高さが変わるので再フィット */
+							requestAnimationFrame(() => void renderView());
+						}
+					}
+				},
+				{ passive: true },
+			);
 
 			window.matchMedia(SINGLE_QUERY).addEventListener('change', () => void renderView());
 			new ResizeObserver(() => void renderView()).observe(stage);

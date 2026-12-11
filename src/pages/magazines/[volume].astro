@@ -190,7 +190,8 @@ function tocEyebrows(
 				{pdfPath ? (
 					archiveAvailable ? (
 						<a class="pdf-cta" href={`/magazines/${magazine.data.volume}/viewer`}>
-							PDFビューアで読む（全画面・見開き）
+							<span class="pdf-cta__label pdf-cta__label--pc">PDFビューアで読む（全画面・見開き）</span>
+							<span class="pdf-cta__label pdf-cta__label--sp">PDFビューアで読む</span>
 						</a>
 					) : (
 						<p class="pdf-cta pdf-cta--disabled" aria-disabled="true">
