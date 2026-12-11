@@ -20,11 +20,9 @@ const { pdfPath, title, backHref } = Astro.props;
 		<p class="pdf-viewer__title">{title}</p>
 		<div class="pdf-viewer__end">
 			<div class="pdf-viewer__controls">
-				<button type="button" data-pdf-zoom-out class="pdf-viewer__btn" aria-label="縮小">−</button>
-				<button type="button" data-pdf-zoom-reset class="pdf-viewer__zoom" aria-label="表示をリセット">画面に合わせる</button>
-				<button type="button" data-pdf-zoom-in class="pdf-viewer__btn" aria-label="拡大">＋</button>
-				<button type="button" data-pdf-next class="pdf-viewer__btn pdf-viewer__btn--turn" aria-label="次へ（左めくり）">←</button>
-				<button type="button" data-pdf-prev class="pdf-viewer__btn pdf-viewer__btn--turn" aria-label="前へ">→</button>
+				<button type="button" data-pdf-zoom-out class="pdf-viewer__btn pdf-viewer__btn--zoom" aria-label="縮小">縮小 −</button>
+				<span data-pdf-zoom-label class="pdf-viewer__zoom">100%</span>
+				<button type="button" data-pdf-zoom-in class="pdf-viewer__btn pdf-viewer__btn--zoom" aria-label="拡大">拡大 ＋</button>
 			</div>
 			<span data-pdf-page class="pdf-viewer__page">読み込み中</span>
 		</div>
@@ -32,14 +30,14 @@ const { pdfPath, title, backHref } = Astro.props;
 	<div class="pdf-viewer__stage" data-pdf-stage>
 		<div class="pdf-spread" data-pdf-spread>
 			<div class="pdf-page pdf-page--left">
-				<canvas data-pdf-left></canvas>
+				<canvas data-pdf-left tabindex="-1"></canvas>
 			</div>
 			<div class="pdf-page pdf-page--right">
-				<canvas data-pdf-right></canvas>
+				<canvas data-pdf-right tabindex="-1"></canvas>
 			</div>
 		</div>
 	</div>
-	<p data-pdf-message class="pdf-viewer__hint" data-pdf-chrome>右綴じ：← で次へ、→ で戻る。＋−で拡大縮小。</p>
+	<p data-pdf-message class="pdf-viewer__hint" hidden>右綴じ：← で次へ、→ で戻る。＋−で拡大縮小。</p>
 	<p class="pdf-viewer__toast" data-pdf-toast hidden>端タップ・スワイプでめくる／中央でメニュー</p>
 </div>
 
@@ -52,38 +50,65 @@ const { pdfPath, title, backHref } = Astro.props;
 		background: #1a1a1a;
 		color: #f2f2f2;
 		position: relative;
+		user-select: none;
+		-webkit-user-select: none;
 	}
+	/* 半透明オーバーレイ（PC / スマホ共通） */
 	.pdf-viewer__bar {
-		display: grid;
-		grid-template-columns: 1fr auto 1fr;
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 2;
+		display: flex;
 		align-items: center;
-		gap: 0.75rem 1rem;
-		padding: 0.65rem 1rem;
-		border-bottom: 1px solid #3a3a3a;
-		flex-shrink: 0;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.7rem 1rem;
+		padding-top: max(0.7rem, env(safe-area-inset-top));
+		border-bottom: none;
+		background: rgb(0 0 0 / 55%);
+		backdrop-filter: blur(6px);
+	}
+	.pdf-viewer[data-ui='false'] .pdf-viewer__bar {
+		display: none;
 	}
 	.pdf-viewer__back {
-		justify-self: start;
+		position: relative;
+		z-index: 1;
+		flex: 0 0 auto;
 		color: inherit;
 		text-decoration: none;
 		font-size: 0.875rem;
+		white-space: nowrap;
+		user-select: none;
 	}
 	.pdf-viewer__back:hover {
 		text-decoration: underline;
 	}
+	/* 操作列の幅に引きずられず、バー中央にタイトル */
 	.pdf-viewer__title {
+		position: absolute;
+		left: 50%;
+		transform: translateX(-50%);
 		margin: 0;
-		justify-self: center;
+		max-width: min(42%, 18rem);
 		text-align: center;
 		font-size: 0.875rem;
-		font-weight: 700;
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		pointer-events: none;
 	}
 	.pdf-viewer__end {
-		justify-self: end;
+		position: relative;
+		z-index: 1;
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
 		min-width: 0;
+		margin-inline-start: auto;
 	}
 	.pdf-viewer__controls {
 		display: flex;
@@ -101,37 +126,55 @@ const { pdfPath, title, backHref } = Astro.props;
 		white-space: nowrap;
 	}
 	.pdf-viewer__btn {
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 2rem;
 		border: 1px solid #5a5a5a;
 		background: #2a2a2a;
 		color: inherit;
-		padding: 0.25rem 0.65rem;
+		line-height: 1;
 		cursor: pointer;
+	}
+	.pdf-viewer__btn--zoom {
+		width: auto;
+		padding: 0 0.65rem;
+		font-size: 0.75rem;
+		letter-spacing: 0.02em;
+		white-space: nowrap;
 	}
 	.pdf-viewer__btn:hover {
 		background: #3a3a3a;
 	}
+	.pdf-viewer__btn[hidden] {
+		display: none;
+	}
 	.pdf-viewer__zoom {
-		border: 1px solid #5a5a5a;
-		background: #2a2a2a;
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 2rem;
+		min-width: 3.25rem;
+		padding: 0 0.35rem;
+		border: none;
+		background: transparent;
 		color: #c8c8c8;
-		padding: 0.25rem 0.55rem;
-		cursor: pointer;
 		font-size: 0.75rem;
-		min-width: 6.5rem;
 		text-align: center;
 		font-variant-numeric: tabular-nums;
-	}
-	.pdf-viewer__zoom:hover {
-		background: #3a3a3a;
-		color: #f2f2f2;
+		pointer-events: none;
 	}
 	.pdf-viewer__stage {
 		flex: 1;
 		min-height: 0;
 		display: flex;
-		padding: 0.5rem;
+		padding: 0;
 		-webkit-overflow-scrolling: touch;
 		touch-action: pan-y;
+		user-select: none;
+		-webkit-user-select: none;
 	}
 	/* デフォルト: 画面内に全体を収めて中央表示（PC） */
 	.pdf-viewer[data-zoomed='false'] .pdf-viewer__stage {
@@ -139,12 +182,16 @@ const { pdfPath, title, backHref } = Astro.props;
 		align-items: center;
 		justify-content: center;
 	}
-	/* ズーム時: 横にも縦にもスクロール可能にする */
+	/* ズーム時: transform パン（スクロールバー揺れ回避） */
 	.pdf-viewer[data-zoomed='true'] .pdf-viewer__stage {
-		overflow: auto;
-		align-items: flex-start;
-		justify-content: flex-start;
-		touch-action: pan-x pan-y;
+		overflow: hidden;
+		align-items: center;
+		justify-content: center;
+		touch-action: none;
+		cursor: grab;
+	}
+	.pdf-viewer[data-zoomed='true'] .pdf-viewer__stage.is-panning {
+		cursor: grabbing;
 	}
 	.pdf-spread {
 		display: grid;
@@ -152,14 +199,19 @@ const { pdfPath, title, backHref } = Astro.props;
 		gap: 0;
 		width: max-content;
 		box-shadow: 0 0 0 1px #333;
+		will-change: transform;
 	}
 	.pdf-viewer[data-zoomed='false'] .pdf-spread {
 		max-width: 100%;
 		max-height: 100%;
 		margin-inline: auto;
+		transform: none;
 	}
 	.pdf-viewer[data-zoomed='true'] .pdf-spread {
+		flex-shrink: 0;
+		width: max-content;
 		max-width: none;
+		max-height: none;
 		margin-inline: 0;
 		grid-template-columns: max-content max-content;
 	}
@@ -181,21 +233,21 @@ const { pdfPath, title, backHref } = Astro.props;
 	}
 	.pdf-viewer[data-zoomed='true'] .pdf-page {
 		align-items: flex-start;
+		flex-shrink: 0;
 		min-width: max-content;
 	}
 	.pdf-page canvas {
 		display: block;
 		background: #fff;
+		outline: none;
+		-webkit-user-select: none;
+		user-select: none;
 	}
 	.pdf-page.is-empty canvas {
 		background: transparent;
 	}
 	.pdf-viewer__hint {
-		margin: 0;
-		padding: 0.4rem 1rem 0.65rem;
-		font-size: 0.75rem;
-		color: #9a9a9a;
-		flex-shrink: 0;
+		display: none;
 	}
 	.pdf-viewer__toast {
 		position: absolute;
@@ -211,44 +263,26 @@ const { pdfPath, title, backHref } = Astro.props;
 		pointer-events: none;
 		z-index: 3;
 		white-space: nowrap;
+		max-width: calc(100% - 2rem);
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	/* —— スマホ・タブレット（1枚表示と同じ境界） —— */
 	@media (max-width: 1024px) {
-		.pdf-viewer[data-mobile='true'] .pdf-viewer__controls,
-		.pdf-viewer[data-mobile='true'] .pdf-viewer__hint {
+		.pdf-viewer[data-mobile='true'] .pdf-viewer__controls {
 			display: none;
 		}
-		.pdf-viewer[data-mobile='true'][data-ui='false'] .pdf-viewer__bar {
-			display: none;
-		}
-		/* PDFの上に薄いオーバーレイメニュー */
 		.pdf-viewer[data-mobile='true'] .pdf-viewer__bar {
-			position: absolute;
-			top: 0;
-			left: 0;
-			right: 0;
-			z-index: 2;
-			grid-template-columns: auto minmax(0, 1fr) auto;
-			gap: 0.5rem 0.75rem;
 			padding: 0.7rem 0.9rem;
 			padding-top: max(0.7rem, env(safe-area-inset-top));
-			border-bottom: none;
-			background: rgb(0 0 0 / 55%);
-			backdrop-filter: blur(6px);
 		}
 		.pdf-viewer[data-mobile='true'] .pdf-viewer__back {
 			font-size: 0.85rem;
-			white-space: nowrap;
 		}
 		.pdf-viewer[data-mobile='true'] .pdf-viewer__title {
-			justify-self: center;
 			font-size: 0.8rem;
-			font-weight: 600;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			max-width: 100%;
+			max-width: min(48%, 14rem);
 		}
 		.pdf-viewer[data-mobile='true'] .pdf-viewer__end {
 			gap: 0;
@@ -293,23 +327,32 @@ const { pdfPath, title, backHref } = Astro.props;
 	/** スマホ・タブレットは1枚表示（この境界でモバイルUIも切替） */
 	const SINGLE_QUERY = '(max-width: 1024px)';
 	const ZOOM_MIN = 1;
-	const ZOOM_MAX = 3;
+	const ZOOM_MAX = 2;
 	const ZOOM_STEP = 0.25;
 	const SWIPE_MIN_DX = 56;
 	const SWIPE_RATIO = 1.35;
+	const CLICK_SLOP = 6;
+	const EDGE_RATIO_SPREAD = 0.2;
+	/** 表紙など単ページは発見しやすく端を広く */
+	const EDGE_RATIO_SOLO = 0.4;
+	const MOBILE_TOAST = '端タップ・スワイプでめくる／中央でメニュー';
+	const PC_TOAST = '左右クリックまたは←→キーでめくる／中央クリックでメニュー／ホイールで拡大';
 
 	document.querySelectorAll<HTMLElement>('[data-pdf-viewer]').forEach(async (viewer) => {
 		const path = viewer.dataset.pdfPath;
 		const stage = viewer.querySelector<HTMLElement>('[data-pdf-stage]');
+		const spread = viewer.querySelector<HTMLElement>('[data-pdf-spread]');
 		const leftCanvas = viewer.querySelector<HTMLCanvasElement>('[data-pdf-left]');
 		const rightCanvas = viewer.querySelector<HTMLCanvasElement>('[data-pdf-right]');
 		const leftPane = viewer.querySelector<HTMLElement>('.pdf-page--left');
 		const rightPane = viewer.querySelector<HTMLElement>('.pdf-page--right');
 		const pageLabel = viewer.querySelector<HTMLElement>('[data-pdf-page]');
-		const zoomLabel = viewer.querySelector<HTMLElement>('[data-pdf-zoom-reset]');
+		const zoomLabel = viewer.querySelector<HTMLElement>('[data-pdf-zoom-label]');
+		const zoomOutBtn = viewer.querySelector<HTMLButtonElement>('[data-pdf-zoom-out]');
+		const zoomInBtn = viewer.querySelector<HTMLButtonElement>('[data-pdf-zoom-in]');
 		const message = viewer.querySelector<HTMLElement>('[data-pdf-message]');
 		const toast = viewer.querySelector<HTMLElement>('[data-pdf-toast]');
-		if (!path || !stage || !leftCanvas || !rightCanvas || !leftPane || !rightPane || !pageLabel || !zoomLabel || !message) return;
+		if (!path || !stage || !spread || !leftCanvas || !rightCanvas || !leftPane || !rightPane || !pageLabel || !zoomLabel || !zoomOutBtn || !zoomInBtn || !message) return;
 
 		type PdfDoc = Awaited<ReturnType<typeof pdfjsLib.getDocument>>['promise'] extends Promise<infer T> ? T : never;
 		let pdf: PdfDoc;
@@ -317,12 +360,17 @@ const { pdfPath, title, backHref } = Astro.props;
 		let page = 1;
 		/** 1 = フィット基準。それ以上は拡大 */
 		let zoom = 1;
+		let panX = 0;
+		let panY = 0;
 		let wasSingle = window.matchMedia(SINGLE_QUERY).matches;
 		let rendering = false;
 		let queued = false;
-		/** モバイルは初期非表示（PDFのみ）。PCは常時表示 */
+		let panning = false;
+		/** モバイルは初期非表示。PCは初期表示 */
 		let uiVisible = !wasSingle;
 		let toastTimer = 0;
+		let lastStageW = 0;
+		let lastStageH = 0;
 
 		const isSingle = () => window.matchMedia(SINGLE_QUERY).matches;
 
@@ -333,13 +381,7 @@ const { pdfPath, title, backHref } = Astro.props;
 		};
 
 		const syncChrome = () => {
-			const mobile = isSingle();
-			viewer.dataset.mobile = mobile ? 'true' : 'false';
-			if (!mobile) {
-				uiVisible = true;
-				viewer.dataset.ui = 'true';
-				return;
-			}
+			viewer.dataset.mobile = isSingle() ? 'true' : 'false';
 			viewer.dataset.ui = uiVisible ? 'true' : 'false';
 		};
 
@@ -349,6 +391,8 @@ const { pdfPath, title, backHref } = Astro.props;
 			if (!single) page = toSpreadPage(page);
 			wasSingle = single;
 			zoom = 1;
+			panX = 0;
+			panY = 0;
 			uiVisible = !single;
 			syncChrome();
 		};
@@ -394,11 +438,59 @@ const { pdfPath, title, backHref } = Astro.props;
 			return Math.max(0.35, Math.min(scaleW, scaleH) * 0.98 * zoom);
 		};
 
+		const edgeRatio = () => (viewer.dataset.solo === 'true' ? EDGE_RATIO_SOLO : EDGE_RATIO_SPREAD);
+
 		const syncZoomUi = () => {
 			const zoomed = zoom > 1;
 			viewer.dataset.zoomed = zoomed ? 'true' : 'false';
-			zoomLabel.textContent = zoomed ? `${Math.round(zoom * 100)}%` : '画面に合わせる';
-			zoomLabel.setAttribute('aria-label', '画面に合わせる');
+			zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+			zoomOutBtn.hidden = zoom <= ZOOM_MIN;
+			zoomInBtn.hidden = zoom >= ZOOM_MAX;
+			if (zoomed) stage.style.cursor = '';
+		};
+
+		/** 中央基準の translate。PDFの約50%が画面内に残るよう制限 */
+		const clampPan = (x: number, y: number) => {
+			const SW = stage.clientWidth;
+			const SH = stage.clientHeight;
+			const W = spread.offsetWidth;
+			const H = spread.offsetHeight;
+			if (W < 1 || H < 1) return { x: 0, y: 0 };
+
+			const minVisibleW = Math.min(W, SW) * 0.5;
+			const minVisibleH = Math.min(H, SH) * 0.5;
+			const left0 = (SW - W) / 2;
+			const top0 = (SH - H) / 2;
+			const txMin = minVisibleW - W - left0;
+			const txMax = SW - minVisibleW - left0;
+			const tyMin = minVisibleH - H - top0;
+			const tyMax = SH - minVisibleH - top0;
+
+			return {
+				x: Math.min(txMax, Math.max(txMin, x)),
+				y: Math.min(tyMax, Math.max(tyMin, y)),
+			};
+		};
+
+		const applyPan = () => {
+			if (isSingle() || zoom <= 1) {
+				panX = 0;
+				panY = 0;
+				spread.style.transform = '';
+				return;
+			}
+			const clamped = clampPan(panX, panY);
+			panX = clamped.x;
+			panY = clamped.y;
+			spread.style.transform = `translate3d(${panX}px, ${panY}px, 0)`;
+		};
+
+		const resetPan = () => {
+			panX = 0;
+			panY = 0;
+			spread.style.transform = '';
+			stage.scrollTop = 0;
+			stage.scrollLeft = 0;
 		};
 
 		const renderInto = async (canvas: HTMLCanvasElement, pageNum: number | null, scale: number) => {
@@ -431,8 +523,11 @@ const { pdfPath, title, backHref } = Astro.props;
 			return true;
 		};
 
+		/** 表紙・裏表紙（最終ページ）は単ページ。奇数総ページ時は最終の直前も単ページ */
+		const isPcSoloPage = () => page === 1 || page === pdf.numPages || page + 1 === pdf.numPages;
+
 		const lastShownPage = () => {
-			if (isSingle() || page === 1) return page;
+			if (isSingle() || isPcSoloPage()) return page;
 			return Math.min(page + 1, pdf.numPages);
 		};
 
@@ -447,29 +542,30 @@ const { pdfPath, title, backHref } = Astro.props;
 				syncChrome();
 				syncZoomUi();
 				const single = isSingle();
-				viewer.dataset.solo = single || page === 1 ? 'true' : 'false';
+				const solo = single || isPcSoloPage();
+				viewer.dataset.solo = solo ? 'true' : 'false';
 
-				if (single) {
+				if (single || solo) {
 					const scale = await fitScale(1);
 					const hasRight = await renderInto(rightCanvas, page, scale);
 					clearCanvas(leftCanvas);
 					rightPane.classList.toggle('is-empty', !hasRight);
 					leftPane.classList.add('is-empty');
 					pageLabel.textContent = `${page}/${pdf.numPages}`;
+					if (single) resetPan();
+					else applyPan();
 				} else {
-					const scale = await fitScale(page === 1 ? 1 : 2);
-					const leftPage = page === 1 ? null : page + 1;
+					const scale = await fitScale(2);
+					const leftPage = page + 1;
 					const hasRight = await renderInto(rightCanvas, page, scale);
 					const hasLeft = await renderInto(leftCanvas, leftPage, scale);
 					rightPane.classList.toggle('is-empty', !hasRight);
 					leftPane.classList.toggle('is-empty', !hasLeft);
-					if (page === 1 || !leftPage || leftPage > pdf.numPages) {
-						pageLabel.textContent = `${page} / ${pdf.numPages}`;
-					} else {
-						pageLabel.textContent = `${page}–${leftPage} / ${pdf.numPages}`;
-					}
-					message.textContent = '右綴じ見開き：← で次へ、→ で戻る。＋で拡大、中央ボタンで画面に戻す。';
+					pageLabel.textContent = `${page}–${leftPage}/${pdf.numPages}`;
+					applyPan();
 				}
+				lastStageW = stage.clientWidth;
+				lastStageH = stage.clientHeight;
 			} finally {
 				rendering = false;
 				if (queued) {
@@ -481,19 +577,37 @@ const { pdfPath, title, backHref } = Astro.props;
 
 		const goNext = async () => {
 			if (lastShownPage() >= pdf.numPages) return;
-			if (isSingle()) page += 1;
-			else page = page === 1 ? 2 : page + 2;
-			stage.scrollTop = 0;
-			stage.scrollLeft = 0;
+			if (isSingle()) {
+				page += 1;
+			} else if (page === 1) {
+				page = 2;
+			} else if (page + 1 === pdf.numPages) {
+				/** 奇数総ページ: 最終直前の単ページ → 裏表紙 */
+				page = pdf.numPages;
+			} else if (page + 2 >= pdf.numPages) {
+				page = pdf.numPages;
+			} else {
+				page += 2;
+			}
+			resetPan();
 			await renderView();
 		};
 
 		const goPrev = async () => {
 			if (page <= 1) return;
-			if (isSingle()) page -= 1;
-			else page = page === 2 ? 1 : page - 2;
-			stage.scrollTop = 0;
-			stage.scrollLeft = 0;
+			if (isSingle()) {
+				page -= 1;
+			} else if (page === 2) {
+				page = 1;
+			} else if (page === pdf.numPages) {
+				/** 裏表紙から戻る: 偶数なら直前見開き、奇数なら最終直前の単ページ */
+				page = pdf.numPages % 2 === 0 ? pdf.numPages - 2 : pdf.numPages - 1;
+			} else if (page + 1 === pdf.numPages) {
+				page -= 2;
+			} else {
+				page -= 2;
+			}
+			resetPan();
 			await renderView();
 		};
 
@@ -502,31 +616,72 @@ const { pdfPath, title, backHref } = Astro.props;
 			const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(next * 100) / 100));
 			if (clamped === zoom) return;
 			zoom = clamped;
-			stage.scrollTop = 0;
-			stage.scrollLeft = 0;
+			if (zoom <= 1) resetPan();
 			await renderView();
 		};
 
+		/** PC: 左右端でめくり、中央でメニュー（単ページは端を広く） */
+		const handlePcStageClick = (clientX: number, clientY: number) => {
+			const rect = stage.getBoundingClientRect();
+			const x = clientX - rect.left;
+			const y = clientY - rect.top;
+			const edge = rect.width * edgeRatio();
+			if (x <= edge) {
+				void goNext();
+				return;
+			}
+			if (x >= rect.width - edge) {
+				void goPrev();
+				return;
+			}
+			const inCenterY = y > rect.height * 0.18 && y < rect.height * 0.82;
+			if (!inCenterY) return;
+			uiVisible = !uiVisible;
+			syncChrome();
+		};
+
+		const syncEdgeCursor = (clientX?: number) => {
+			if (isSingle() || panning) return;
+			if (zoom > 1) {
+				stage.style.cursor = '';
+				return;
+			}
+			if (clientX == null) {
+				stage.style.cursor = '';
+				return;
+			}
+			const rect = stage.getBoundingClientRect();
+			const x = clientX - rect.left;
+			const edge = rect.width * edgeRatio();
+			if (x <= edge || x >= rect.width - edge) stage.style.cursor = 'pointer';
+			else stage.style.cursor = '';
+		};
+
 		const showToastOnce = () => {
-			if (!toast || !isSingle()) return;
+			if (!toast) return;
+			toast.textContent = isSingle() ? MOBILE_TOAST : PC_TOAST;
 			toast.hidden = false;
 			window.clearTimeout(toastTimer);
 			toastTimer = window.setTimeout(() => {
 				toast.hidden = true;
-			}, 2800);
+			}, 3200);
 		};
 
 		try {
 			pdf = await pdfjsLib.getDocument({ url: path }).promise;
 			syncChrome();
 			await renderView();
-			if (isSingle()) showToastOnce();
+			showToastOnce();
 
-			viewer.querySelector('[data-pdf-next]')?.addEventListener('click', () => void goNext());
-			viewer.querySelector('[data-pdf-prev]')?.addEventListener('click', () => void goPrev());
-			viewer.querySelector('[data-pdf-zoom-in]')?.addEventListener('click', () => void setZoom(zoom + ZOOM_STEP));
-			viewer.querySelector('[data-pdf-zoom-out]')?.addEventListener('click', () => void setZoom(zoom - ZOOM_STEP));
-			zoomLabel.addEventListener('click', () => void setZoom(1));
+			zoomInBtn.addEventListener('click', () => void setZoom(zoom + ZOOM_STEP));
+			zoomOutBtn.addEventListener('click', () => void setZoom(zoom - ZOOM_STEP));
+
+			/** キャレット／テキスト選択を抑止（ボタン・リンクは除外） */
+			stage.addEventListener('mousedown', (event) => {
+				const target = event.target as HTMLElement | null;
+				if (target?.closest('a, button')) return;
+				event.preventDefault();
+			});
 
 			window.addEventListener('keydown', (event) => {
 				if (event.key === 'ArrowLeft') {
@@ -541,13 +696,79 @@ const { pdfPath, title, backHref } = Astro.props;
 				} else if (event.key === '-' || event.key === '_') {
 					event.preventDefault();
 					void setZoom(zoom - ZOOM_STEP);
-				} else if (event.key === '0') {
-					event.preventDefault();
-					void setZoom(1);
 				}
 			});
 
-			/** モバイル: スワイプめくり + 中央タップでUI（右綴じ: 右スワイプ＝次） */
+			/** PC: ホイールで拡大縮小 */
+			stage.addEventListener(
+				'wheel',
+				(event) => {
+					if (isSingle()) return;
+					event.preventDefault();
+					if (event.deltaY < 0) void setZoom(zoom + ZOOM_STEP);
+					else if (event.deltaY > 0) void setZoom(zoom - ZOOM_STEP);
+				},
+				{ passive: false },
+			);
+
+			/** PC: transform パン + 左右端めくり + 中央クリックでメニュー */
+			let pointerId: number | null = null;
+			let panOriginX = 0;
+			let panOriginY = 0;
+			let panStartX = 0;
+			let panStartY = 0;
+			let panMoved = false;
+
+			stage.addEventListener('pointerdown', (event) => {
+				if (isSingle()) return;
+				if (event.button !== 0) return;
+				pointerId = event.pointerId;
+				panOriginX = event.clientX;
+				panOriginY = event.clientY;
+				panStartX = panX;
+				panStartY = panY;
+				panMoved = false;
+				if (zoom > 1) {
+					panning = true;
+					stage.classList.add('is-panning');
+					stage.setPointerCapture(event.pointerId);
+				}
+			});
+
+			stage.addEventListener('pointermove', (event) => {
+				if (isSingle()) return;
+				if (pointerId === event.pointerId) {
+					const dx = event.clientX - panOriginX;
+					const dy = event.clientY - panOriginY;
+					if (Math.abs(dx) > CLICK_SLOP || Math.abs(dy) > CLICK_SLOP) panMoved = true;
+					if (zoom > 1) {
+						panX = panStartX + dx;
+						panY = panStartY + dy;
+						applyPan();
+					}
+					return;
+				}
+				syncEdgeCursor(event.clientX);
+			});
+
+			stage.addEventListener('pointerleave', () => {
+				if (isSingle() || zoom > 1) return;
+				stage.style.cursor = '';
+			});
+
+			const endPcPointer = (event: PointerEvent) => {
+				if (isSingle() || pointerId !== event.pointerId) return;
+				pointerId = null;
+				panning = false;
+				stage.classList.remove('is-panning');
+				if (!panMoved) handlePcStageClick(event.clientX, event.clientY);
+				syncEdgeCursor(event.clientX);
+			};
+
+			stage.addEventListener('pointerup', endPcPointer);
+			stage.addEventListener('pointercancel', endPcPointer);
+
+			/** モバイル: スワイプめくり + 端タップめくり + 中央タップでUI（右綴じ: 右スワイプ＝次） */
 			let touchStartX = 0;
 			let touchStartY = 0;
 			let touchStartT = 0;
@@ -599,7 +820,7 @@ const { pdfPath, title, backHref } = Astro.props;
 						return;
 					}
 
-					/** 短いタップ: 左右端でめくり、中央でメニュー（スクロールやスワイプは除外） */
+					/** 短いタップ: 左右端でめくり、中央でメニュー */
 					if (!touchMoved && !swiped && elapsed < 350 && absX < 12 && absY < 12) {
 						const rect = stage.getBoundingClientRect();
 						const x = t.clientX - rect.left;
@@ -625,7 +846,15 @@ const { pdfPath, title, backHref } = Astro.props;
 			);
 
 			window.matchMedia(SINGLE_QUERY).addEventListener('change', () => void renderView());
-			new ResizeObserver(() => void renderView()).observe(stage);
+			new ResizeObserver(() => {
+				if (panning) return;
+				const w = stage.clientWidth;
+				const h = stage.clientHeight;
+				if (Math.abs(w - lastStageW) < 2 && Math.abs(h - lastStageH) < 2) return;
+				lastStageW = w;
+				lastStageH = h;
+				void renderView();
+			}).observe(stage);
 		} catch (error) {
 			console.error('PDF viewer failed:', error);
 			pageLabel.textContent = '利用不可';
