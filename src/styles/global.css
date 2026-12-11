@@ -849,6 +849,11 @@ button, a, input, select, textarea { outline-offset: 3px; }
 .prose .manga-pages p {
 	margin: 0;
 }
+.prose .manga-pages .manga-pages__gap {
+	display: block;
+	height: 4rem;
+	margin: 0;
+}
 .prose--manga .manga-pages img {
 	display: block;
 	height: auto;

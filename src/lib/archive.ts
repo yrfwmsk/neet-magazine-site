@@ -5,8 +5,9 @@ export function getArchiveDateKey(date: Date): string {
 	return getEventDateKey(date);
 }
 
-/** archiveAt 当日（Asia/Tokyo）から Web アーカイブを公開する */
+/** archiveAt 当日（Asia/Tokyo）から Web アーカイブを公開する。開発サーバーでは公開前でも本文を確認できる */
 export function isArchiveAvailable(archiveAt?: Date, todayKey: string = getTokyoDateKey()): boolean {
+	if (import.meta.env.DEV) return true;
 	if (!archiveAt) return true;
 	return todayKey >= getArchiveDateKey(archiveAt);
 }
